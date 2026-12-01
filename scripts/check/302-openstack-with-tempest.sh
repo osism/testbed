@@ -50,6 +50,18 @@ EOF
     cat >> /opt/tempest/exclude.lst << 'EOF'
 tempest.api.object_storage.test_object_temp_url.ObjectTempUrlTest.test_get_object_using_temp_url_with_prefix
 EOF
+
+    # This test imports a zone with a non-existent pool_id and expects 404.
+    # Designate checks the pool_id only when the pool_id_attribute scheduler
+    # filter is enabled; with the default filter (default_pool) it ignores
+    # the attribute and accepts the import (202), so the test cannot pass on
+    # a deployment with default scheduler settings. The plugin does not gate
+    # it on that filter. It runs only against Designate API 2.3 or newer
+    # (2026.2 and later) and skips itself before that, so excluding it
+    # unconditionally changes nothing for older releases.
+    cat >> /opt/tempest/exclude.lst << 'EOF'
+designate_tempest_plugin.tests.api.v2.test_zones_imports.ZonesImportTestNegative.test_create_zone_import_json_invalid_pool_id
+EOF
 fi
 
 _tempest() {
