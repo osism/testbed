@@ -14,7 +14,7 @@ VERSION_MANAGER ?= latest
 VERSION_OPENSTACK ?= 2024.2
 
 # renovate: datasource=github-releases depName=opentofu/opentofu
-TOFU_VERSION ?= 1.13.10
+TOFU_VERSION ?= 1.13.11
 TERRAFORM ?= tofu
 TERRAFORM_BLUEPRINT ?= testbed-default
 
