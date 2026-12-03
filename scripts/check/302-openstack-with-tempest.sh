@@ -51,6 +51,18 @@ EOF
 tempest.api.object_storage.test_object_temp_url.ObjectTempUrlTest.test_get_object_using_temp_url_with_prefix
 EOF
 
+    # tempest 47.0.0 added an account object-count quota test. It sets the
+    # quota with X-Account-Quota-Count, the header Swift introduced in 2.34.
+    # RGW only reads its own X-Account-Meta-Quota-Count, so the quota is never
+    # set and the upload the test expects to be rejected succeeds (201). The
+    # test is meant to skip itself before Swift 2.34, but RGW reports the Ceph
+    # release (e.g. 20.2.x) as the Swift version in /info, so that check
+    # passes on every RGW. Exclude it unconditionally until RGW accepts the
+    # Swift 2.34 quota headers.
+    cat >> /opt/tempest/exclude.lst << 'EOF'
+tempest.api.object_storage.test_account_quotas.AccountQuotasTest.test_upload_too_many_objects
+EOF
+
     # This test imports a zone with a non-existent pool_id and expects 404.
     # Designate checks the pool_id only when the pool_id_attribute scheduler
     # filter is enabled; with the default filter (default_pool) it ignores
