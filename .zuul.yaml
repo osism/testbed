@@ -99,7 +99,7 @@
     parent: abstract-testbed-deploy
     vars:
       ceph_version: tentacle
-      manager_version: 11.0.3
+      manager_version: 11.1.0-rc.1
       tempest: true
       prometheus_alert_status: false
 
@@ -109,7 +109,7 @@
     parent: abstract-testbed-deploy-in-a-nutshell
     vars:
       ceph_version: tentacle
-      manager_version: 11.0.3
+      manager_version: 11.1.0-rc.1
 
 # -----------------------------------------------------------------------------
 # 2.4 Abstract Jobs for Upgrade/Update Operations
@@ -181,6 +181,7 @@
     parent: abstract-testbed-deploy-stable-in-a-nutshell
     vars:
       terraform_environment: ci-ubuntu-24.04
+      ceph_key_rotation: true
 
 # - job:
 #     name: testbed-deploy-stable-in-a-nutshell-debian-12
@@ -270,8 +271,9 @@
     vars:
       terraform_environment: ci-ubuntu-24.04
       ceph_version: tentacle
-      manager_version: 11.0.2
-      manager_version_next: 11.0.3
+      manager_version: 11.0.3
+      manager_version_next: 11.1.0-rc.1
+      ceph_key_rotation: true
 
 # -----------------------------------------------------------------------------
 # 4.3 Upgrade Jobs (Major Version: X.1.0 -> Y.1.0)
@@ -351,8 +353,6 @@
     # -------------------------------------------------------------------------
     label:
       jobs:
-        - testbed-deploy-current-in-a-nutshell-ubuntu-24.04
-        - testbed-deploy-next-in-a-nutshell-ubuntu-24.04
         - testbed-deploy-stable-in-a-nutshell-ubuntu-24.04
 
     # -------------------------------------------------------------------------
@@ -360,9 +360,7 @@
     # -------------------------------------------------------------------------
     label-additional:
       jobs:
-        - testbed-update-stable-current-ubuntu-24.04
         - testbed-update-stable-ubuntu-24.04
-        - testbed-upgrade-stable-ubuntu-24.04
 
     # -------------------------------------------------------------------------
     # Periodic Midnight Pipeline - Nightly tests
