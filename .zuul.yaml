@@ -99,7 +99,7 @@
     parent: abstract-testbed-deploy
     vars:
       ceph_version: tentacle
-      manager_version: 11.0.3
+      manager_version: 11.1.0
       tempest: true
       prometheus_alert_status: false
 
@@ -109,7 +109,7 @@
     parent: abstract-testbed-deploy-in-a-nutshell
     vars:
       ceph_version: tentacle
-      manager_version: 11.0.3
+      manager_version: 11.1.0
 
 # -----------------------------------------------------------------------------
 # 2.4 Abstract Jobs for Upgrade/Update Operations
@@ -270,8 +270,8 @@
     vars:
       terraform_environment: ci-ubuntu-24.04
       ceph_version: tentacle
-      manager_version: 11.0.2
-      manager_version_next: 11.0.3
+      manager_version: 11.0.3
+      manager_version_next: 11.1.0
 
 # -----------------------------------------------------------------------------
 # 4.3 Upgrade Jobs (Major Version: X.1.0 -> Y.1.0)
@@ -283,7 +283,7 @@
     vars:
       terraform_environment: ci-ubuntu-24.04
       manager_version: 10.3.0
-      manager_version_next: 11.0.3
+      manager_version_next: 11.1.0
       ceph_migrate_to_cephadm: true
       ceph_upgrade_with_cephadm: true
 
@@ -309,7 +309,7 @@
     timeout: 30000
     vars:
       ceph_version: tentacle
-      manager_version: 11.0.3
+      manager_version: 11.1.0
       ceph_version_next: skip
       manager_version_next: latest
       openstack_version_next: "2026.1"
@@ -326,7 +326,7 @@
     timeout: 30000
     vars:
       ceph_version: tentacle
-      manager_version: 11.0.3
+      manager_version: 11.1.0
       ceph_version_next: skip
       manager_version_next: latest
       openstack_version_next: "2026.2"
