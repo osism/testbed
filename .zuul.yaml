@@ -286,6 +286,7 @@
       manager_version_next: 11.1.0
       ceph_migrate_to_cephadm: true
       ceph_upgrade_with_cephadm: true
+      ceph_key_rotation: true
 
 # NOTE: The following upgrade jobs are currently disabled.
 # They can be enabled once the respective OS support is validated.
