@@ -41,6 +41,15 @@
 # rather than removing them, so a log spans every restart since the
 # container was created.
 #
+# The Ceph state goes to ceph/: cluster.txt holds what the cluster reports
+# (status, health, the orchestrator's hosts, services and daemons with their
+# events, the cephadm and cluster log channels, crashes), and
+# ceph/<host>/ the journal of every ceph-* systemd unit and cephadm's own
+# log. Together they show why cephadm did not (re)deploy a daemon, which the
+# job output, reading only "ceph orch ps", cannot. Zuul logs are public, so
+# anything shaped like a cephx key is redacted on the orchestrator before it
+# is written; no command here reads keys or service specs on purpose.
+#
 # Only failed builds are collected. A green build needs none of this, and
 # skipping it keeps the log server's volume to the builds someone will read.
 #
@@ -66,6 +75,9 @@
     container_health_dir: "{{ ansible_user_dir }}/zuul-output/logs/container-health"
     validator_reports_dir: "{{ ansible_user_dir }}/zuul-output/logs/validator-reports"
     manager_containers_dir: "{{ ansible_user_dir }}/zuul-output/logs/manager-containers"
+    ceph_dir: "{{ ansible_user_dir }}/zuul-output/logs/ceph"
+    # sed expression replacing a cephx key (base64, "AQ..." with padding).
+    ceph_redact: 's#AQ[A-Za-z0-9+/]{30,}={0,2}#<cephx key redacted>#g'
     # INI inventory the testbed writes on the manager; used to name the hosts
     # when "osism get hosts" cannot.
     manager_inventory: /opt/configuration/inventory/10-custom
@@ -103,6 +115,7 @@
         - "{{ container_health_dir }}"
         - "{{ validator_reports_dir }}"
         - "{{ manager_containers_dir }}"
+        - "{{ ceph_dir }}"
         - "{{ kolla_hosts_file }}"
 
     - name: Set cloud fact (Zuul deployment)
@@ -203,6 +216,67 @@
               + (_container_health.stderr_lines | default([])))
              | default(['(container health capture produced no output)'], true) }}
 
+    # Taken before the logs are copied, as close to the failure as post-run
+    # gets. Each command runs on its own, so one that fails (no orchestrator
+    # under ceph-ansible) leaves its error in the file and the rest still run.
+    - name: Record the Ceph cluster state
+      when: _kolla_manager_address.content is defined
+      ansible.builtin.shell:
+        cmd: |
+          set -uo pipefail
+          mkdir -p "{{ ceph_dir }}"
+          {
+            for c in "-s" "health detail" "versions" "mgr stat" \
+                "orch status" "orch host ls" "orch ls" "orch ps" \
+                "orch ps --format json-pretty" \
+                "log last 1000 debug cephadm" "log last 500" "crash ls"; do
+              echo "### ceph ${c}"
+              {{ manager_ssh }} "timeout 60 ceph ${c} </dev/null 2>&1"
+              echo
+            done
+          } | sed -E '{{ ceph_redact }}' > "{{ ceph_dir }}/cluster.txt"
+          echo "ceph cluster state: $(wc -l < "{{ ceph_dir }}/cluster.txt") lines"
+      args:
+        executable: /bin/bash
+      register: _ceph_cluster
+      changed_when: false
+      failed_when: false
+
+    # The units are ceph-<fsid>@<daemon> under cephadm and ceph-<type>@<id>
+    # under ceph-ansible; "ceph-*" covers both, across reboots.
+    - name: Copy the Ceph journals and cephadm logs of all testbed hosts
+      when: kolla_hosts | length > 0
+      ansible.builtin.shell:
+        cmd: |
+          set -uo pipefail
+          for h in {{ kolla_hosts | join(' ') }}; do
+            d="{{ ceph_dir }}/${h}"
+            mkdir -p "${d}"
+            {{ manager_ssh }} "ssh -n -o StrictHostKeyChecking=no -o LogLevel=ERROR ${h} 'sudo -n systemctl list-units --all --no-pager \"ceph*\" 2>&1'" \
+              | sed -E '{{ ceph_redact }}' > "${d}/units.txt"
+            {{ manager_ssh }} "ssh -n -o StrictHostKeyChecking=no -o LogLevel=ERROR ${h} 'sudo -n journalctl -q --no-pager -o short-iso-precise -u \"ceph-*\" | gzip'" \
+              | gunzip | sed -E '{{ ceph_redact }}' | gzip > "${d}/journal.log.gz"
+            {{ manager_ssh }} "ssh -n -o StrictHostKeyChecking=no -o LogLevel=ERROR ${h} 'sudo -n sh -c \"ls -tr /var/log/ceph/cephadm.log* 2>/dev/null | xargs -r zcat -f\" | gzip'" \
+              | gunzip | sed -E '{{ ceph_redact }}' | gzip > "${d}/cephadm.log.gz"
+            for f in "${d}"/*.gz; do
+              zcat "${f}" | grep -q . || rm -f "${f}"
+            done
+            grep -q 'ceph' "${d}/units.txt" 2>/dev/null || rm -f "${d}/units.txt"
+            if [ -z "$(ls -A "${d}")" ]; then
+              rmdir "${d}"
+            else
+              echo "${h}: ceph $(ls "${d}" | tr '\n' ' ')"
+            fi
+          done
+          if [ -d "{{ ceph_dir }}" ]; then
+            chmod -R u+rwX,go+rX "{{ ceph_dir }}"
+          fi
+      args:
+        executable: /bin/bash
+      register: _ceph_logs
+      changed_when: false
+      failed_when: false
+
     # The validators write their reports on the manager itself, into a
     # directory owned by the operator user, so no sudo is needed.
     - name: Copy the validator reports from the manager
@@ -296,6 +370,10 @@
               + (_validator_reports.stderr_lines | default([]))
               + (_manager_containers.stdout_lines | default([]))
               + (_manager_containers.stderr_lines | default([]))
+              + (_ceph_cluster.stdout_lines | default([]))
+              + (_ceph_cluster.stderr_lines | default([]))
+              + (_ceph_logs.stdout_lines | default([]))
+              + (_ceph_logs.stderr_lines | default([]))
               + (_kolla_logs.stdout_lines | default([]))
               + (_kolla_logs.stderr_lines | default([])))
              | default(['(kolla log copy was skipped or produced no output)'], true) }}
