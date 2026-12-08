@@ -78,6 +78,9 @@
     ceph_dir: "{{ ansible_user_dir }}/zuul-output/logs/ceph"
     # sed expression replacing a cephx key (base64, "AQ..." with padding).
     ceph_redact: 's#AQ[A-Za-z0-9+/]{30,}={0,2}#<cephx key redacted>#g'
+    # Lines kept per host of the Ceph journal and of cephadm.log, the last
+    # ones: the mons send the cluster and audit logs to the journal.
+    ceph_log_lines: 100000
     # INI inventory the testbed writes on the manager; used to name the hosts
     # when "osism get hosts" cannot.
     manager_inventory: /opt/configuration/inventory/10-custom
@@ -243,7 +246,10 @@
       failed_when: false
 
     # The units are ceph-<fsid>@<daemon> under cephadm and ceph-<type>@<id>
-    # under ceph-ansible; "ceph-*" covers both, across reboots.
+    # under ceph-ansible; "ceph-*" covers both, across reboots. journalctl -n
+    # counts entries, which can span lines, hence the tail. Each file is
+    # checked by reading it whole: under pipefail, a reader that stops early
+    # (grep -q, head) turns zcat's SIGPIPE into a failure.
     - name: Copy the Ceph journals and cephadm logs of all testbed hosts
       when: kolla_hosts | length > 0
       ansible.builtin.shell:
@@ -254,18 +260,23 @@
             mkdir -p "${d}"
             {{ manager_ssh }} "ssh -n -o StrictHostKeyChecking=no -o LogLevel=ERROR ${h} 'sudo -n systemctl list-units --all --no-pager \"ceph*\" 2>&1'" \
               | sed -E '{{ ceph_redact }}' > "${d}/units.txt"
-            {{ manager_ssh }} "ssh -n -o StrictHostKeyChecking=no -o LogLevel=ERROR ${h} 'sudo -n journalctl -q --no-pager -o short-iso-precise -u \"ceph-*\" | gzip'" \
+            {{ manager_ssh }} "ssh -n -o StrictHostKeyChecking=no -o LogLevel=ERROR ${h} 'sudo -n journalctl -q --no-pager -o short-iso-precise -n {{ ceph_log_lines }} -u \"ceph-*\" | tail -n {{ ceph_log_lines }} | gzip'" \
               | gunzip | sed -E '{{ ceph_redact }}' | gzip > "${d}/journal.log.gz"
-            {{ manager_ssh }} "ssh -n -o StrictHostKeyChecking=no -o LogLevel=ERROR ${h} 'sudo -n sh -c \"ls -tr /var/log/ceph/cephadm.log* 2>/dev/null | xargs -r zcat -f\" | gzip'" \
+            {{ manager_ssh }} "ssh -n -o StrictHostKeyChecking=no -o LogLevel=ERROR ${h} 'sudo -n sh -c \"ls -tr /var/log/ceph/cephadm.log* 2>/dev/null | xargs -r zcat -f\" | tail -n {{ ceph_log_lines }} | gzip'" \
               | gunzip | sed -E '{{ ceph_redact }}' | gzip > "${d}/cephadm.log.gz"
             for f in "${d}"/*.gz; do
-              zcat "${f}" | grep -q . || rm -f "${f}"
+              read -r lines bytes < <(zcat "${f}" | wc -lc)
+              if [ "${bytes}" -eq 0 ]; then
+                rm -f "${f}"
+                continue
+              fi
+              capped=
+              [ "${lines}" -ge {{ ceph_log_lines }} ] && capped=", last {{ ceph_log_lines }} lines kept"
+              echo "${h}: $(basename "${f}"): ${lines} lines, $((bytes / 1024)) KiB, $(($(stat -c %s "${f}") / 1024)) KiB gzipped${capped}"
             done
             grep -q 'ceph' "${d}/units.txt" 2>/dev/null || rm -f "${d}/units.txt"
             if [ -z "$(ls -A "${d}")" ]; then
               rmdir "${d}"
-            else
-              echo "${h}: ceph $(ls "${d}" | tr '\n' ' ')"
             fi
           done
           if [ -d "{{ ceph_dir }}" ]; then
