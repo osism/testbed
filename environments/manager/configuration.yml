@@ -1,5 +1,26 @@
 ---
 ##########################
+# container registries
+
+# NOTE: This repeats inventory/group_vars/all/registries.yml.
+#       environments/manager/run.sh does not read the inventory, so
+#       without it here the manager service falls back to the manager
+#       role's default, index.docker.io.
+
+docker_registry: registry.osism.tech/dockerhub
+
+##########################
+# docker
+
+# NOTE: This repeats inventory/group_vars/testbed-managers.yml for the
+#       same reason. If run.sh rendered the role default (1500) instead,
+#       the manager upgrade would change the manager network's MTU, and
+#       docker compose would recreate the network. Containers it then
+#       only restarts can no longer be resolved by name.
+
+docker_network_mtu: "{{ testbed_mtu_manager }}"
+
+##########################
 # versions
 
 ceph_version: reef
