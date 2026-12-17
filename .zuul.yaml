@@ -344,10 +344,26 @@
     # -------------------------------------------------------------------------
     check:
       jobs:
-        - ansible-lint
-        - flake8
-        - python-black
-        - yamllint
+        - ansible-lint:
+            nodeset:
+              nodes:
+                - name: ubuntu-resolute
+                  label: ubuntu-resolute
+        - flake8:
+            nodeset:
+              nodes:
+                - name: ubuntu-resolute
+                  label: ubuntu-resolute
+        - python-black:
+            nodeset:
+              nodes:
+                - name: ubuntu-resolute
+                  label: ubuntu-resolute
+        - yamllint:
+            nodeset:
+              nodes:
+                - name: ubuntu-resolute
+                  label: ubuntu-resolute
 
     # -------------------------------------------------------------------------
     # Label Pipeline - Triggered by labels on patches
