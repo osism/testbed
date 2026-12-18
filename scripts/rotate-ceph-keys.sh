@@ -34,6 +34,7 @@ KEYRING_PATHS=(
     environments/kolla/files/overlays/cinder/cinder-backup/ceph.client.cinder-backup.keyring
     environments/kolla/files/overlays/nova/ceph.client.cinder.keyring
     environments/kolla/files/overlays/nova/ceph.client.nova.keyring
+    environments/kolla/files/overlays/glance/ceph.client.cinder.keyring
     environments/kolla/files/overlays/glance/ceph.client.glance.keyring
     environments/kolla/files/overlays/gnocchi/ceph.client.gnocchi.keyring
     environments/kolla/files/overlays/manila/ceph.client.manila.keyring
