@@ -64,6 +64,16 @@ commit_keyrings() {
             git -C "$CONFIGURATION" add -f "$path"
         fi
     done
+    # A keyring the list does not name is still untracked now. Fail on it
+    # rather than leave it to the validator's checkout check, which reports
+    # it only as ignored: decide whether it belongs in KEYRING_PATHS.
+    local unlisted
+    unlisted=$(git -C "$CONFIGURATION" ls-files --others -- 'environments/*ceph.client.*.keyring')
+    if [[ -n $unlisted ]]; then
+        echo "ERROR: keyrings not in KEYRING_PATHS (add them if intended):" >&2
+        echo "$unlisted" >&2
+        return 1
+    fi
     if ! git -C "$CONFIGURATION" diff --cached --quiet; then
         git -C "$CONFIGURATION" \
             -c user.name=testbed -c user.email=testbed@testbed.osism.xyz \
